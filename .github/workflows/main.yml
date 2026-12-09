@@ -1,0 +1,140 @@
+
+let destinations = [[55,-30],[-75,55],[95,-105],[0,120]];
+let mi = 0;
+let cash = 500;
+let health = 100;
+let ride = 'foot';
+let heliHeight = 4;
+
+let marker = new THREE.Mesh(
+  new THREE.CylinderGeometry(2,2,.2,24),
+  new THREE.MeshBasicMaterial({color:0xffd52a})
+);
+scene.add(marker);
+
+function setMarker(){
+  marker.position.set(
+    destinations[mi][0], .2,
+    destinations[mi][1]
+  );
+}
+setMarker();
+
+let keys = {};
+
+document.querySelectorAll('[data-k]').forEach(b=>{
+  let k = b.dataset.k;
+
+  b.onpointerdown = e=>{
+    e.preventDefault();
+    keys[k] = true;
+  };
+
+  ['pointerup','pointerleave','pointercancel'].forEach(v=>{
+    b.addEventListener(v,()=>keys[k]=false);
+  });
+});
+
+function setRide(type){
+  ride = ride === type ? 'foot' : type;
+
+  const buttons = {
+    car:'ENTER CAR',
+    bike:'BIKE',
+    heli:'HELICOPTER',
+    boat:'BOAT'
+  };
+
+  Object.keys(buttons).forEach(id=>{
+    document.getElementById(id).textContent =
+      ride === id ? 'EXIT '+id.toUpperCase() : buttons[id];
+  });
+
+  if(ride === 'foot'){
+    player.position.x += 2;
+  } else {
+    const vehicle = {
+      car, bike, heli, boat
+    }[ride];
+
+    player.position.copy(vehicle.position);
+  }
+}
+
+['car','bike','heli','boat'].forEach(id=>{
+  document.getElementById(id).onclick = ()=>setRide(id);
+});
+
+function loop(){
+  requestAnimationFrame(loop);
+
+  let a = {
+    car, bike, heli, boat, foot:player
+  }[ride];
+
+  let speed = {
+    foot:.2, car:.42, bike:.58,
+    heli:.48, boat:.32
+  }[ride];
+
+  a.position.x +=
+    ((keys.r?1:0)-(keys.l?1:0))*speed;
+
+  a.position.z +=
+    ((keys.b?1:0)-(keys.f?1:0))*speed;
+
+  if(ride === 'heli'){
+    if(keys.f) heliHeight = Math.min(32,heliHeight+.13);
+    if(keys.b) heliHeight = Math.max(2,heliHeight-.13);
+    heli.position.y = heliHeight;
+    rotor.rotation.y += .45;
+    tailRotor.rotation.z += .3;
+  }
+
+  if(ride === 'boat'){
+    boat.position.y = .12 + Math.sin(Date.now()*.002)*.07;
+  }
+
+  if(ride !== 'foot'){
+    player.position.copy(a.position);
+  }
+
+  let d = Math.hypot(
+    a.position.x-destinations[mi][0],
+    a.position.z-destinations[mi][1]
+  );
+
+  if(d < 5){
+    cash += 250;
+    mi = (mi+1)%destinations.length;
+    setMarker();
+
+    document.getElementById('cash').textContent =
+      'Cash: $'+cash+' · Health: '+health;
+
+    document.getElementById('mission').textContent =
+      'Mission '+(mi+1)+': Reach the yellow marker';
+  }
+
+  camera.position.lerp(
+    new THREE.Vector3(
+      a.position.x,
+      a.position.y+10,
+      a.position.z+17
+    ),.08
+  );
+
+  camera.lookAt(
+    a.position.x,a.position.y+1,a.position.z
+  );
+
+  renderer.render(scene,camera);
+}
+
+loop();
+
+onresize = ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+};
